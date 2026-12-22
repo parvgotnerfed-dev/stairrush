@@ -58,9 +58,9 @@ function software(){
  for(let i=0;i<mesh.count;i++){
  mesh.getMatrixAt(i,M);M.premultiply(view)
  let e=M.elements,z=-e[14]
- if(z>46||z< -6||abs(e[12])>z*w/F*.55+6||abs(e[13])>z*h/F*.55+12)continue
+ if(z>36||z< -6||abs(e[12])>z*w/F*.55+6||abs(e[13])>z*h/F*.55+12)continue
  let a=Math.hypot(...e.slice(0,3)),b=Math.hypot(...e.slice(4,7)),l=Math.hypot(...e.slice(8,11))
- if(z>10&&max(a*b,a*l,b*l)<z*.008)continue
+ if(z>7&&max(a*b,a*l,b*l)<z*.022)continue
  let color=new T.Color;mesh.getColorAt(i,color)
  if(mesh.material.map&&mesh.material!==stone)color.set(b<.6?0xf45d26:0xd8ed32)
  let pts=[]
@@ -100,6 +100,11 @@ function software(){
  let line=[j,j+1].map(i=>pt(r*cos(i*PI/16),r*sin(i*PI/16),0))
  list.push([d+(t>.03?-.012:0),line,col,t*2*F/d])
  }}
+ else if(m===bib){
+ let corners=[[-1,-1],[-1,1],[1,1],[1,-1]].map(([x,y])=>pt(x*.15,y*.132,.015))
+ list.push([d-.04,corners,'#101820'])
+ for(let i of [-1,0,1])list.push([d-.05,[pt(i*.065-.023,-.072,.015),pt(i*.065+.023,.072,.015)],'#e5ff36',.035*F/d])
+ }
  else if(geo.type==='SphereGeometry'){
  let [x,y]=pt(0,0,0),points=[]
  for(let i=0;i<24;i++){let t=i*PI/12;points.push([x+cos(t)*F*(m.scale.x*.7+m.scale.z*.3)/d,y+sin(t)*F*m.scale.y/d])}
@@ -333,10 +338,10 @@ function draw(now){
  let cam=point(s-3.65,lane*.73),aim=point(s+3.6,lane*.35)
  if(home){
  let mobile=camera.aspect<1,offset=sin(now*.00042)*.28
- camera.position.set(2.27+offset,1.08,1.88);camera.lookAt(mobile?-.86:-1.02,mobile?.06:.94,mobile?.45:1.01);camera.fov=mobile?68:48
+ camera.position.set(2.27+offset,1.08,1.88);camera.lookAt(mobile?-.62:-.68,mobile?.06:.94,mobile?.22:.60);camera.fov=mobile?Math.max(68,2*Math.atan(.39/camera.aspect)*180/PI):53
  }else{
  camera.position.set(cam.x,cam.y+2.18+air*.26+bump*.4,cam.z)
- camera.lookAt(aim.x,aim.y+.98+air*.41,aim.z);camera.rotateZ(lean*.14);camera.fov=(camera.aspect<1?79:62)+v*.48
+ camera.lookAt(aim.x,aim.y+.98+air*.41,aim.z);camera.rotateZ(lean*.14);camera.fov=(camera.aspect<1?79:66)+v*.48
  }
  camera.updateProjectionMatrix()
  sun.target.position.copy(bike.position);sun.position.copy(bike.position).add(V(-9,21,7))
