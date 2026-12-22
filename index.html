@@ -44,7 +44,72 @@ function point(s,side=0){
  a+=k*f;return {x:x+side*cos(a),z:z+side*sin(a),a,y:y+dy*clamp((s-from)/.48,0,n)}
 }
 build()
-const scene=new T.Scene,camera=new T.PerspectiveCamera(63,1,.035,230),renderer=new T.WebGLRenderer({antialias:true})
+function software(){
+ const canvas=document.createElement('canvas'),c=canvas.getContext('2d'),faces=[[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]]
+ return {domElement:canvas,shadowMap:{},setPixelRatio(){},setSize(w,h){canvas.width=w;canvas.height=h},render(scene,cam){
+ let w=canvas.width,h=canvas.height,F=h/2/Math.tan(cam.fov*PI/360),list=[],sky=c.createLinearGradient(0,0,0,h*.56)
+ sky.addColorStop(0,'#70cdea');sky.addColorStop(.8,'#ffe8bc');sky.addColorStop(1,'#baa99f')
+ c.fillStyle=sky;c.fillRect(0,0,w,h);c.lineJoin=c.lineCap='round'
+ cam.updateMatrixWorld();bike.updateMatrixWorld()
+ let view=cam.matrixWorldInverse,proj=p=>[w*.5-p.x*F/p.z,h*.5+p.y*F/p.z],M=new T.Matrix4
+ for(let mesh of world.children){
+ if(!mesh.boundingSphere)mesh.computeBoundingSphere()
+ if(mesh.boundingSphere.center.distanceTo(cam.position)>mesh.boundingSphere.radius+45)continue
+ for(let i=0;i<mesh.count;i++){
+ mesh.getMatrixAt(i,M);M.premultiply(view)
+ let e=M.elements,z=-e[14]
+ if(z>46||z< -6||abs(e[12])>z*w/F*.55+6||abs(e[13])>z*h/F*.55+12)continue
+ let a=Math.hypot(...e.slice(0,3)),b=Math.hypot(...e.slice(4,7)),l=Math.hypot(...e.slice(8,11))
+ if(z>10&&max(a*b,a*l,b*l)<z*.008)continue
+ let color=new T.Color;mesh.getColorAt(i,color)
+ if(mesh.material.map&&mesh.material!==stone)color.set(b<.6?0xf45d26:0xd8ed32)
+ let pts=[]
+ for(let n=0;n<8;n++)pts.push(V(n&1?.5:-.5,n&2?.5:-.5,n&4?.5:-.5).applyMatrix4(M))
+ for(let f=0;f<6;f++){
+ let poly=[],d=0,ids=faces[f]
+ for(let q=0;q<4;q++){
+ let A=pts[ids[q]],B=pts[ids[(q+1)%4]];d-=A.z
+ if(A.z<-.1)poly.push(proj(A))
+ if((A.z<-.1)!==(B.z<-.1))poly.push(proj(A.clone().lerp(B,(-.1-A.z)/(B.z-A.z))))
+ }
+ if(poly.length<3)continue
+ let [A,B,C]=poly
+ if((B[0]-A[0])*(C[1]-A[1])<(B[1]-A[1])*(C[0]-A[0]))continue
+ let col=color.clone().multiplyScalar([.65,.88,.45,1.1,.67,.56][f]).lerp(new T.Color(0xffe4ce),clamp((z-8)/50)*.57).getStyle()
+ list.push([d/4,poly,col])
+ }
+ }}
+ function paint(){
+ list.sort((a,b)=>b[0]-a[0])
+ for(let [,pts,col,size] of list){
+ c.beginPath();for(let p of pts)c.lineTo(...p);c.fillStyle=c.strokeStyle=col;c.lineWidth=size||.65;if(!size){c.closePath();c.fill()}c.stroke()
+ }
+ list=[]
+ }
+ paint()
+ let o=V(bike.position.x,bike.position.y-air,bike.position.z).applyMatrix4(view)
+ c.fillStyle='#11142455';c.beginPath();c.ellipse(...proj(o),F*.45/-o.z,F*.13/-o.z,0,0,PI*2);c.fill()
+ bike.traverse(m=>{
+ if(!m.isMesh)return
+ M.multiplyMatrices(view,m.matrixWorld)
+ let d=-M.elements[14],col=m.material.color.getStyle(),geo=m.geometry,pt=(...p)=>proj(V(...p).applyMatrix4(M))
+ if(geo.type==='CylinderGeometry')list.push([d,[pt(0,-.5,0),pt(0,.5,0)],col,max(.6,geo.parameters.radiusBottom*2*F/d)])
+ else if(geo.type==='TorusGeometry'){
+ let {radius:r,tube:t}=geo.parameters
+ for(let j=0;j<32;j++){
+ let line=[j,j+1].map(i=>pt(r*cos(i*PI/16),r*sin(i*PI/16),0))
+ list.push([d+(t>.03?-.012:0),line,col,t*2*F/d])
+ }}
+ else if(geo.type==='SphereGeometry'){
+ let [x,y]=pt(0,0,0),points=[]
+ for(let i=0;i<24;i++){let t=i*PI/12;points.push([x+cos(t)*F*(m.scale.x*.7+m.scale.z*.3)/d,y+sin(t)*F*m.scale.y/d])}
+ list.push([d,points,col])
+ }
+ })
+ paint()
+ }}
+}
+const scene=new T.Scene,camera=new T.PerspectiveCamera(63,1,.035,230),renderer=(()=>{try{return new T.WebGLRenderer({antialias:true})}catch{return software()}})()
 document.body.prepend(renderer.domElement)
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(min(1.6,devicePixelRatio,Math.sqrt(2300000/(innerWidth*innerHeight))));renderer.setSize(innerWidth,innerHeight)}
 onresize=resize;resize()
@@ -184,7 +249,7 @@ function route(delta){
  $('stats').textContent=record()?'Best  '+time(record()):''
 }
 $('prev').onclick=()=>route(-1);$('next').onclick=()=>route(1);route(0)
-function screen(m){
+function showMenu(m){
  mode=m;keys={}
  document.querySelectorAll('.down').forEach(t=>t.classList.remove('down'))
  let run=m==='ride',home=m==='menu'
@@ -194,11 +259,11 @@ function screen(m){
  if(home)route(0)
  else if(!run)$('stats').innerHTML=(m==='lost'?fail+'<br>':'')+Math.floor(s)+' m &nbsp; / &nbsp; '+time(clock)+' &nbsp; / &nbsp; '+score+' pts'+(m==='win'?'<br>Best &nbsp; '+time(record(clock)||clock):'')
 }
-function go(restart=false){audio();if(mode==='win'&&!restart&&level<2)route(1);if(restart||mode!=='pause')init();screen('ride')}
-$('home').onclick=()=>screen('menu');$('start').onclick=()=>go();$('sound').onclick=()=>{mute=!mute;$('sound').textContent=mute?'Audio off':'Audio on'}
-$('pause').onclick=()=>screen('pause')
-onblur=()=>{if(mode==='ride')screen('pause')}
-function lose(msg){fail=msg;hit(145,.55,.43);screen('lost')}
+function go(restart=false){audio();if(mode==='win'&&!restart&&level<2)route(1);if(restart||mode!=='pause')init();showMenu('ride')}
+$('home').onclick=()=>showMenu('menu');$('start').onclick=()=>go();$('sound').onclick=()=>{mute=!mute;$('sound').textContent=mute?'Audio off':'Audio on'}
+$('pause').onclick=()=>showMenu('pause')
+onblur=()=>{if(mode==='ride')showMenu('pause')}
+function lose(msg){fail=msg;hit(145,.55,.43);showMenu('lost')}
 function toast(t){$('trick').textContent=t;fx=1}
 function input(k,on){
  keys[k]=on
@@ -214,7 +279,7 @@ onkeydown=e=>{
  let k=mapping[e.code]||e.key.toLowerCase()
  if(k==='j'||k==='enter'||mapping[e.code])e.preventDefault()
  if(k==='r')go(true)
- else if(k==='escape'||k==='p'){if(mode==='ride')screen('pause');else if(mode==='pause')go()}
+ else if(k==='escape'||k==='p'){if(mode==='ride')showMenu('pause');else if(mode==='pause')go()}
  else if(mode!=='ride'&&(k==='enter'||k==='j'))go()
  else if(mode==='menu'&&(k==='a'||k==='d'))route(k==='a'?-1:1)
  else input(k,true)
@@ -241,7 +306,7 @@ function step(dt){
  if(bars[gate]<=s){if(air<.48)return lose('Rail hit. Jump when the cue turns orange.');gate++}
  if(t&&!locked&&s>t.b+1.35)return lose('Missed the '+(t.k>0?'right':'left')+' turn. Hold the arrow on lime.')
  if(t&&s>=t.to){idx++;locked=false;score+=100*combo;combo=min(5,combo+1);toast('Carve  ×'+combo)}
- if(s>=end){s=end;screen('win');hit(970,.55,.17)}
+ if(s>=end){s=end;showMenu('win');hit(970,.55,.17)}
 }
 function hud(){
  let t=turns[idx],gap=t?t.b-s:Infinity,b=bars[gate]-s,c=$('call'),ok=gap<=8.5-level*1.25,jump=b<gap&&b<21
