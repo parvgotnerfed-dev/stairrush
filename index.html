@@ -8,6 +8,7 @@ small{font:700 clamp(10px,1.5vh,14px) monospace;letter-spacing:.12em;text-transf
 #pick{display:flex;align-items:center;gap:16px;margin:2vh 0;width:min(355px,86vw)}#pick div{flex:1}#name{font-size:26px;text-transform:uppercase}#info{color:#d7dbea;letter-spacing:.04em}#start{background:var(--y);color:var(--d);width:min(355px,86vw);height:clamp(46px,7vh,66px);font-size:24px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;transform:skew(-6deg);border:0}#start:hover{background:white}#help{font-size:16px;color:#ecedf2;line-height:1.5;margin-top:2vh;text-shadow:0 2px 3px #000}#stats{line-height:1.5}#sound,#pause{position:fixed;top:16px;right:16px;font-size:14px;z-index:3;padding:0 12px}#pause{right:100px}#home{margin-top:10px;padding:0 21px}
 #hud{background:linear-gradient(#081423a6,transparent 23%,transparent 78%,#07101d77);text-shadow:0 2px 6px #1125}#meter{position:absolute;top:0;height:5px;background:var(--y)}#time{position:absolute;left:4%;top:18px;font-size:26px;font-variant-numeric:tabular-nums}#speed{font-size:clamp(34px,8vh,70px);margin:0}#dash{position:absolute;left:4%;bottom:6%}#call,#trick{position:absolute;top:12%;left:50%;transform:translateX(-50%) skew(-6deg);text-align:center;color:var(--y);background:#091220e6;border-radius:6px;padding:9px 18px;white-space:nowrap}#call b{font-size:clamp(24px,5vh,48px);display:block;margin:5px}#trick{top:75%;font-size:22px}#pads{position:absolute;bottom:5%;left:3%;right:3%;display:flex;gap:8px}#pads button{height:clamp(54px,10vh,85px);width:clamp(50px,11vw,86px);background:#091322aa;border:1px solid #fffa;font-size:17px}#pads button.down{background:#647023}#pads button:nth-child(-n+2){font-size:29px}#pads button:nth-child(3){margin-left:auto}
 @media(pointer:fine) and (min-width:950px){#pads{display:none}}@media(pointer:coarse),(max-width:949px){#dash{bottom:auto;top:74px}#trick{top:63%}}@media(max-aspect-ratio:1/1){h1{font-size:14vh}#menu{justify-content:flex-end;padding-bottom:6vh}#shade{background:linear-gradient(15deg,#061020 5%,#0b162abe 40%,transparent 75%)}#call{top:17%}}@media(max-height:520px){#help{font-size:13px}h1{font-size:15vh;margin:1vh 0}#name{font-size:19px}#pick{margin:1vh 0}#menu{padding-left:4vw}#call{top:6%}}
+#menu{background:linear-gradient(90deg,#070b11ed,transparent 63%),url('hero.webp') 64% center/cover;z-index:1}#menu.result{background:none}#menu.result #help{opacity:.85}#hud{box-shadow:inset 0 0 16vmin #0b0b1355}canvas{filter:contrast(1.09) saturate(.85)}@media(max-aspect-ratio:1/1){#menu{background:linear-gradient(0deg,#070b11 3%,#070b11a8 39%,transparent 82%),url('hero.webp') 79% top/auto 68% no-repeat,#10141b}h1{font-size:min(12vh,20vw)}}
 </style>
 <div id=shade></div><section id=menu><small id=tag>Freestyle BMX &nbsp; / &nbsp; Valparaíso</small><h1 id=title>Stair<br><em>Rush</em></h1><div id=stats></div>
 <div id=pick><button id=prev aria-label="Previous route">❮</button><div><div id=name></div><small id=info></small></div><button id=next aria-label="Next route">❯</button></div>
@@ -75,13 +76,26 @@ function software(){
  if(poly.length<3)continue
  let [A,B,C]=poly
  if((B[0]-A[0])*(C[1]-A[1])<(B[1]-A[1])*(C[0]-A[0]))continue
+ let tex=mesh.material.cell!=null&&(f===3||((f===4||f===5)&&b>.8))&&z<30?mesh.material.map.image:null
  let col=color.clone().multiplyScalar([.65,.88,.45,1.1,.67,.56][f]).lerp(new T.Color(0xffe4ce),clamp((z-8)/50)*.57).getStyle()
- list.push([d/4,poly,col])
+ if(tex&&ids.some(i=>pts[i].z>-.1))tex=null
+ list.push([d/4,poly,col,0,tex,f])
  }
  }}
+ function tile(img,P,f){
+ let [a,b,d,e]=f===3?[P[1],P[2],P[3],P[0]]:f===4?[P[1],P[2],P[3],P[0]]:[P[2],P[3],P[0],P[1]]
+ function tri(x,y,z,r){
+ let u=(y[0]-x[0])/512,v=(y[1]-x[1])/512,t=(z[0]-x[0])/512,k=(z[1]-x[1])/512
+ c.save();c.beginPath();c.moveTo(...x);c.lineTo(...y);c.lineTo(...z);c.closePath();c.clip()
+ if(r)c.setTransform(-u,-v,-t,-k,y[0]+z[0]-x[0],y[1]+z[1]-x[1]);else c.setTransform(u,v,t,k,...x)
+ c.drawImage(img,0,0);c.restore()
+ }
+ tri(a,b,e,false);tri(d,e,b,true)
+ }
  function paint(){
  list.sort((a,b)=>b[0]-a[0])
- for(let [,pts,col,size] of list){
+ for(let [,pts,col,size,tex,f] of list){if(tex){tile(tex,pts,f);continue}
+ if(size===-1){c.save();c.translate(...pts);c.rotate(-lean*.85);c.fillStyle=col;c.textAlign='center';c.font='bold '+F*.153/(o.z*-1)+'px Arial';c.fillText('27',0,0);c.restore();continue}
  c.beginPath();for(let p of pts)c.lineTo(...p);c.fillStyle=c.strokeStyle=col;c.lineWidth=size||.65;if(!size){c.closePath();c.fill()}c.stroke()
  }
  list=[]
@@ -100,15 +114,27 @@ function software(){
  let line=[j,j+1].map(i=>pt(r*cos(i*PI/16),r*sin(i*PI/16),0))
  list.push([d+(t>.03?-.012:0),line,col,t*2*F/d])
  }}
- else if(m===bib){
- let corners=[[-1,-1],[-1,1],[1,1],[1,-1]].map(([x,y])=>pt(x*.15,y*.132,.015))
- list.push([d-.04,corners,'#101820'])
- for(let i of [-1,0,1])list.push([d-.05,[pt(i*.065-.023,-.072,.015),pt(i*.065+.023,.072,.015)],'#e5ff36',.035*F/d])
+ else if(m.userData.rings){
+ let vertices=geo.attributes.position,points=[],ring=m.userData.rings,colBase=m===coat?new T.Color(jersey):m.material.color
+ for(let j=0;j<ring;j++)for(let k=0;k<=20;k+=2){
+ let i=j*21+k,A=V().fromBufferAttribute(vertices,i).applyMatrix4(M)
+ points.push([proj(A),-A.z])
+ let u=points.length-1
+ if(!k||!j)continue
+ let corners=[u-12,u-11,u,u-1].map(i=>points[i]),[a,b,d1]=corners.map(p=>p[0])
+ if((b[0]-a[0])*(d1[1]-a[1])>(b[1]-a[1])*(d1[0]-a[0]))continue
+ let norm=V().fromBufferAttribute(geo.attributes.normal,i-1).transformDirection(M)
+ let lit=.45+1.35*max(0,-.68*norm.x+.64*norm.y+.35*norm.z)+.1*sin(j*4+k)
+ list.push([corners.reduce((a,p)=>a+p[1],0)/4,corners.map(p=>p[0]),colBase.clone().multiplyScalar(lit).getStyle()])
+ }
+ if(m===coat&&M.elements[10]>0)list.push([d-.226,pt(0,.146,.172),'#fbead3',-1])
  }
  else if(geo.type==='SphereGeometry'){
  let [x,y]=pt(0,0,0),points=[]
  for(let i=0;i<24;i++){let t=i*PI/12;points.push([x+cos(t)*F*(m.scale.x*.7+m.scale.z*.3)/d,y+sin(t)*F*m.scale.y/d])}
- list.push([d,points,col])
+ let grad=c.createRadialGradient(x-F*m.scale.x*.49/d,y-F*m.scale.y*.58/d,0,x,y,F*m.scale.y/d)
+ grad.addColorStop(0,m.material.color.clone().multiplyScalar(2.3).getStyle());grad.addColorStop(.5,col);grad.addColorStop(1,m.material.color.clone().multiplyScalar(.38).getStyle())
+ list.push([d,points,grad])
  }
  })
  paint()
@@ -131,6 +157,18 @@ function sign(word,bg='#172130',fg='#e4ff20'){
  let id=word+bg+fg
  return mats[id]??=new T.MeshBasicMaterial({map:texture((c,w,h)=>{c.fillStyle=bg;c.fillRect(0,0,w,h);c.fillStyle=fg;c.textAlign='center';c.font='900 94px Arial';c.fillText(word,w/2,99,w-30)},512,128)})
 }
+const maps=[],photo=new Image
+for(let i=0;i<4;i++){
+ let tex=texture(c=>{c.fillStyle=['#928981','#c59253','#567381','#964b40'][i];c.fillRect(0,0,512,512)})
+ let mat=new T.MeshStandardMaterial({map:tex,roughness:.94});mat.cell=i;maps.push(mat)
+}
+photo.onload=()=>{for(let i=0;i<4;i++){
+ let tex=maps[i].map,c=tex.image.getContext('2d'),u=photo.width/2
+ c.drawImage(photo,(i%2)*u+4,(i>>1)*u+4,u-8,u-8,0,0,512,512)
+ let g=c.createLinearGradient(0,0,i?0:512,i?512:0)
+ g.addColorStop(0,i?'#10152700':'#0e142690');g.addColorStop(.57,'#0b102009');g.addColorStop(1,i?'#0c12256e':'#130d1478');c.fillStyle=g;c.fillRect(0,0,512,512);tex.needsUpdate=true
+}}
+photo.src='atlas.webp'
 let batches
 function box(p,u,v,f,w,h,l,color,mat=plain,tilt=0){
  let a=p.a;unit.position.set(p.x+cos(a)*u+sin(a)*f,p.y+v,p.z+sin(a)*u-cos(a)*f)
@@ -147,42 +185,40 @@ function town(){
  for(let g of legs){
  let {d,b,n,from,dy,k,r,to}=g,stop=from+n*.48
  function floor(a,z){for(let s=a;s<z-.001;s+=2){let l=min(2,z-s),p=point(s+l/2)
- box(p,0,-.16,0,6,.32,l+.006,0xb8aba1,stone)
- for(let j of [-1,1]){box(p,j*2.66,.04,0,.53,.12,l-.02,0xe4d8c3,stone);box(p,j*2.34,.004,0,.06,.01,l,0xffbc32)}
+ box(p,0,-.16,0,6,.32,l+.006,0xf6f4f0,maps[0])
+ for(let j of [-1,1]){box(p,j*2.66,.04,0,.53,.12,l-.02,0xe4d8c3,stone);box(p,j*2.34,.004,0,.06,.01,l,0xc39654)}
  }}
  floor(d?d:-12,from);floor(stop,g.to===b?b+12:b)
  for(let i=0;i<n;i++){let p=point(from+(i+.5)*.48)
- box(p,0,-.23,0,6,.46,.481,0xd8c6b3,stone);box(p,0,.003,.202,5.95,.009,.07,i%6?0x827977:0xffac16)
+ box(p,0,-.23,0,6,.46,.481,0xffffff,maps[0]);box(p,0,.003,.202,5.95,.009,.07,i%6?0x827977:0xffac16)
  for(let j of [-1,1]){
  if(i%4===0)box(p,j*2.46,.45,0,.055,.96,.055,dark)
- box(p,j*2.46,.94,0,.08,.082,.53,0xffab18,plain,Math.atan(dy/.48))
+ box(p,j*2.46,.94,0,.08,.082,.53,0xbb831c,plain,Math.atan(dy/.48))
  }}
  for(let s=d?d:-12;s<b;s+=4){
  let q=min(4,b-s),p=point(s+q/2)
  for(let j of [-1,1]){
  let col=paint[Math.floor(rand()*paint.length)],floors=rand()<.22?0:1+Math.floor(rand()*3),h=floors*3+.9
  let B=(u,v,f,w,H,l,c,m)=>box(p,j*u,v,f,w,H,l,c,m)
- B(3.8,h/2-1,0,1.8,h+2,q+.025,col,stone);B(3.75,h,0,1.96,.16,q+.03,white);B(2.89,.08,0,.1,1.4,q,0x615d62,stone)
- if(q<3)continue
- for(let row=0;row<floors;row++){
- let Y=1.34+row*3,door=!row&&rand()<.65
- for(let f of door?[0]:[-.9,.9]){
- let W=door?2.45:1.17,H=door?2.56:1.38
- B(2.88,Y,f,.12,H+.19,W+.18,white);B(2.8,Y,f,.075,H,W,door?0x365068:0x23445c)
- if(door){for(let i=-5;i<=5;i++)B(2.75,Y+i*.217,f,.05,.022,W,0x758a91)
- B(2.71,Y+1.43,0,.16,.38,W,0xffffff,sign(['PAN','CAFÉ','MOTO','TALLER'][Math.floor(rand()*4)],'#932e2b','#fff7cb'))}
- else{B(2.75,Y,f,.06,H,.052,white);B(2.75,Y+.28,f,.06,.04,W,white);B(2.68,Y-.76,f,.43,.12,W+.26,white)}
+ let building=maps[1+Math.floor(rand()*3)]
+ if(floors&&q>2){
+ let H=floors===1?5:6.4
+ B(3.91,H*.5-.24,0,2,H,q+.01,0xffffff,building)
+ B(3.82,H-.22,0,2.34,.17,q+.02,0x765644,stone)
+ B(3.91,-1.02,0,2,1.6,q,0x746758,maps[0])
+ if(floors>2)B(3.95,H+2.4,0,2,5.2,q,0xe8e5e1,building)
+ B(2.79,H*.5,1.83,.078,H,.078,0x463b32)
+ for(let h=1;h<H;h+=2)B(2.78,h,1.83,.1,.06,.14,0x82786a)
+ if(building===maps[3]){B(2.68,H*.47,0,.54,.12,3.9,0x5d4742);B(2.4,H*.47+.73,0,.045,.06,3.85,dark);for(let i=-9;i<=9;i++)B(2.4,H*.47+.35,i*.2,.03,.74,.03,dark)}
+ }else{B(3.7,-.46,0,1.6,2.85,q+.02,0xb5997b,maps[0]);B(3.62,.97,0,1.68,.13,q+.05,0x968579,stone)}
+
  }
- if(row&&rand()<.5){B(2.5,Y-.92,0,.9,.14,3.4,white);B(2.06,Y-.13,0,.045,.06,3.35,dark);for(let i=-8;i<=8;i++)B(2.06,Y-.5,i/5,.03,.8,.031,dark)}
- }
- if(floors)B(2.75,1.65,1.74,.09,5,.09,0x706560)
- }
- if(rand()<.38){box(p,0,5,0,6,.027,.027,dark);for(let i=-4;i<=4;i++)box(p,i*.56,4.76,0,.36,.46,.024,paint[(i+4)%7])}
+ if(rand()<.43)for(let i=-5;i<=5;i++){box(p,i*.55,4.34+i*i*.027,0,.57,.021,.027,0x18171a);if(rand()<.3)box(p,i*.55,4.29+i*i*.027,0,.1,.14,.08,0xffdfaa)}
  }
  if(to>b)for(let i=0;i<16;i++){
  let p=point(b+(i+.5)*(to-b)/16),w=(r+3.3)*.1
- box(p,0,-.16-i*.0006,0,6.15,.32,w,0xbeb1a4,stone)
- for(let j of [-1,1]){box(p,j*3,1.18,0,.29,2.65,(r-j*k*3)*.102,0x327287,stone);box(p,j*3,2.54,0,.33,.16,(r-j*k*3)*.105,white)}
+ box(p,0,-.16-i*.0006,0,6.15,.32,w,0xfdfaf3,maps[0])
+ for(let j of [-1,1]){box(p,j*3,1.18,0,.29,2.65,(r-j*k*3)*.102,0x938e85,maps[0]);box(p,j*3,2.54,0,.33,.16,(r-j*k*3)*.105,white)}
  if(i%2===0)box(p,-k*2.8,1.35,0,.12,1.15,1.36,dark)
  }
  if(to>b){for(let i=1;i<8;i+=2){let p=point(b+i*(to-b)/9,-k*2.69);p.a-=k*1.42;box(p,0,1.34,0,1.5,1.18,.08,0xffffff,sign(k>0?'❯':'❮'))}}
@@ -213,22 +249,49 @@ let seat=[0,.692,.21],crank=[0,.34,.045],stem=[0,.74,-.42]
 for(let [a,b] of [[crank,seat],[seat,stem],[crank,stem],[stem,[0,.99,-.47]]])bar(a,b,lime,.033)
 oval(black,0,.746,.219,.091,.05,.17)
 bar([-.4,1.01,-.47],[.4,1.01,-.47],black)
-let legsRig=[]
+// Tailored cross sections along each moving bone
+function fit(a,b,profile,color,depth=1,wrinkle=0){
+ let pos=[],idx=[],norm=[],uv=[],N=20
+ for(let j=0;j<profile.length;j++){
+ let [y,r]=profile[j]
+ for(let i=0;i<=N;i++){
+ let u=i/N,th=2*PI*(u-.5),w=r*(1+wrinkle*(.052*sin(th*4+j*2)+.05*cos(th*7-j*.8)))
+ pos.push(w*sin(th),y-.5+wrinkle*.014*sin(th*3+j),depth*w*cos(th));uv.push(u,y)
+ let k=j*(N+1)+i
+ if(i<N&&j)idx.push(k-N-1,k-N,k,k-N,k+1,k)
+ }}
+ let g=new T.BufferGeometry
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals()
+ let m=part(g,color,0,0,0);m.userData.rings=profile.length;return pose(m,a,b)
+}
+let legsRig=[],jersey=0xa42f16,pants=0x202126
 for(let j of [-1,1]){
  for(let a of [seat,crank])bar([j*.064,.34,.55],a,lime,.018)
  bar([j*.063,.34,-.55],stem,black,.027)
- let hand=[j*.34,1.01,-.47],elbow=[j*.39,1.21,-.183]
- bar([j*.207,1.42,-.21],elbow,red,.084);bar(elbow,hand,black,.056);oval(black,...hand,.064,.057,.074)
- legsRig.push([j,bar(seat,crank,black,.099),bar(seat,crank,0x252a38,.069),oval(white,0,0,0,.074,.063,.144),bar(seat,crank,0x44474a,.016)])
+ let hand=[j*.34,1.01,-.47],elbow=[j*.361,1.195,-.135]
+ fit([j*.192,1.404,-.184],elbow,[[0,.073],[.13,.095],[.38,.09],[.62,.077],[.72,.083],[.88,.071],[1.09,.068]],jersey,1,1)
+ fit(elbow,hand,[[-.1,.058],[.12,.072],[.35,.066],[.41,.07],[.51,.054],[.59,.06],[.83,.042],[1,.04]],jersey,1,1)
+ bar(hand,[j*.345,1.066,-.37],black,.045);oval(black,...hand,.064,.05,.067)
+ let shoe=new T.Group;body.add(shoe)
+ oval(0xcdc6b7,0,.009,-.029,.064,.055,.145,shoe)
+ oval(0x898679,0,-.023,-.024,.068,.034,.152,shoe)
+ oval(0xeae1d5,0,.04,.034,.065,.061,.077,shoe)
+ bar([-.098,-.054,0],[.098,-.054,0],black,.017,shoe)
+ legsRig.push([j,fit(seat,crank,[[-.11,.084],[.08,.116],[.26,.113],[.51,.099],[.69,.09],[.8,.1],[.92,.083],[1.09,.076]],pants,1.06,1),fit(seat,crank,[[-.12,.06],[.06,.082],[.23,.084],[.48,.073],[.71,.059],[.8,.065],[.88,.052],[.95,.061],[1,.045]],0x292932,1,1),shoe,bar(seat,crank,0x44474a,.016)])
 }
-oval(black,0,.93,.14,.198,.148,.164)
-bar([0,.94,.13],[0,1.425,-.21],red,.21)
-oval(red,0,1.397,-.19,.278,.142,.204)
-let bib=part(new T.BoxGeometry(.312,.26,.03),sign('27','#131927','#ffffff'),0,1.265,.121);bib.rotation.x=-.6
-oval(0x251e21,0,1.564,-.302,.148,.184,.173)
-oval(white,0,1.676,-.31,.186,.163,.221)
-oval(black,0,1.65,-.443,.196,.053,.182)
-for(let j of [-1,1])oval(black,j*.074,1.764,-.178,.026,.023,.067).rotation.x=.65
+oval(pants,0,.952,.116,.186,.127,.164)
+const thread=texture(c=>{c.fillStyle='#aa351b';c.fillRect(0,0,512,512);c.font='900 158px Arial';c.textAlign='center';c.fillStyle='#eadfcf';c.fillText('27',256,232,134);for(let i=0;i<15000;i++){c.fillStyle='rgba(8,5,5,.13)';c.fillRect(Math.random()*512,Math.random()*512,1,3)}})
+let coat=fit([0,.925,.128],[0,1.495,-.24],[[0,.191],[.05,.204],[.12,.195],[.18,.199],[.26,.177],[.32,.184],[.39,.171],[.5,.18],[.66,.207],[.76,.221],[.85,.24],[.92,.206],[1,.074]],new T.MeshStandardMaterial({map:thread}),.755,.7)
+bar([0,1.43,-.22],[0,1.59,-.296],0x222022,.089)
+oval(0x181a21,0,1.626,-.311,.155,.169,.188)
+oval(0x292d32,0,1.685,-.315,.161,.137,.194)
+oval(black,0,1.714,-.465,.182,.026,.16)
+oval(black,0,1.54,-.416,.144,.064,.134)
+for(let j of [-1,1]){
+ oval(0x555156,j*.13,1.59,-.302,.03,.068,.073)
+ oval(0x090a0a,j*.07,1.755,-.196,.023,.019,.078).rotation.x=.69
+ bar([j*.038,1.639,-.124],[j*.128,1.663,-.208],0xc7bca7,.008)
+}
 let shadow=part(new T.PlaneGeometry(1.14,2.4),new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:texture(c=>{let g=c.createRadialGradient(256,256,1,256,256,255);g.addColorStop(0,'#130f1dbb');g.addColorStop(1,'#130f1d00');c.fillStyle=g;c.fillRect(0,0,512,512)})}),0,0,0,scene);shadow.castShadow=false;shadow.rotation.x=-PI/2
 let mode='menu',s,v,lane,lean,air,vz,spin,score,clock,combo,idx,gate,locked,steer,landing,base,fail,keys={},fx=0,ac,wind,mute=false
 function init(){
@@ -255,7 +318,7 @@ function route(delta){
 }
 $('prev').onclick=()=>route(-1);$('next').onclick=()=>route(1);route(0)
 function showMenu(m){
- mode=m;keys={}
+ mode=m;keys={};$('menu').classList.toggle('result',m!=='menu')
  document.querySelectorAll('.down').forEach(t=>t.classList.remove('down'))
  let run=m==='ride',home=m==='menu'
  $('hud').hidden=!run;$('shade').hidden=$('menu').hidden=run;$('pick').hidden=!home;$('home').hidden=home
@@ -321,18 +384,23 @@ function hud(){
  c.style.background=jump?(b<v*.56?'#fe5e31':'#111928ed'):ok?'#e5ff36':'#111928ed';c.style.color=ok&&!jump?'#121827':'white'
  if(!c.hidden)c.innerHTML=jump?'<b>↑ HOP</b>'+Math.ceil(b)+' m':!t?'<b>FINISH</b>':'<b>'+(t.k<0?'← LEFT':'RIGHT →')+'</b>'+(locked?'CARVING':ok?'TURN NOW':Math.ceil(gap)+' m')
 }
+function homeIdle(){if(mode==='menu'){if(wind)wind.gain.value=0;return true}return false}
 let last=performance.now()
 function draw(now){
  let dt=min(.12,(now-last)/1000);last=now
  if(mode==='ride'){for(let left=dt;left>0&&mode==='ride';left-=1/120)step(min(left,1/120));hud()}
+ if(homeIdle()){requestAnimationFrame(draw);return}
  if(wind)wind.gain.value=mode==='ride'&&!mute?v*v*.00038:0
  let home=mode==='menu',p=point(s,lane),slope=point(s+.5).y-point(s-.5).y,bump=air?0:abs(slope)*.085*sin(s*PI/.24)
  bike.position.set(p.x,p.y+air+abs(bump),p.z);bike.rotation.set(0,-p.a-steer*.49+spin*2*PI,0)
  body.rotation.set(slope+vz*.052,0,-lean*.93,'ZXY');body.position.y=-landing*.45
  for(let w of wheels)w.rotation.x=-s/.34
  for(let [j,thigh,shin,shoe,arm] of legsRig){
- let f=s*.9,foot=[j*.155,.389+j*.157*sin(f),.045+j*.157*cos(f)],knee=[j*.195,.66+.11*j*sin(f),-.18+.09*j*cos(f)]
- pose(thigh,[j*.104,.938,.136],knee);pose(shin,knee,foot);pose(arm,crank,foot);shoe.position.set(...foot)
+ let f=s*.83,foot=[j*.155,.404+j*.146*sin(f),.045+j*.146*cos(f)],hip=[j*.104,.95,.136]
+ let dy=foot[1]-hip[1],dz=foot[2]-hip[2],L=Math.hypot(dy,dz),bend=Math.sqrt(max(.005,.409**2-L*L*.25))
+ let knee=[j*.187,hip[1]+dy*.5-dz*bend/L,hip[2]+dz*.5+dy*bend/L]
+ pose(thigh,hip,knee);pose(shin,knee,foot);pose(arm,crank,foot);shoe.position.set(...foot);shoe.rotation.x=.14*j*sin(f)
+ coat.rotation.z=Math.sin(f)*.031;coat.position.y=1.21-landing*.39+abs(sin(f))*.012
  }
  shadow.position.set(p.x,p.y+.09,p.z);shadow.rotation.set(slope-PI/2,-p.a,0,'YXZ');shadow.material.opacity=1-air*.55
  let cam=point(s-3.65,lane*.73),aim=point(s+3.6,lane*.35)
@@ -340,7 +408,7 @@ function draw(now){
  let mobile=camera.aspect<1,offset=sin(now*.00042)*.28
  camera.position.set(2.27+offset,1.08,1.88);camera.lookAt(mobile?-.62:-.68,mobile?.06:.94,mobile?.22:.60);camera.fov=mobile?Math.max(68,2*Math.atan(.39/camera.aspect)*180/PI):53
  }else{
- camera.position.set(cam.x,cam.y+2.18+air*.26+bump*.4,cam.z)
+ camera.position.set(cam.x+.23*cos(p.a),cam.y+2.18+air*.26+bump*.4,cam.z+.23*sin(p.a))
  camera.lookAt(aim.x,aim.y+.98+air*.41,aim.z);camera.rotateZ(lean*.14);camera.fov=(camera.aspect<1?79:66)+v*.48
  }
  camera.updateProjectionMatrix()
