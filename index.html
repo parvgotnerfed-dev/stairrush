@@ -50,7 +50,13 @@ function software(){
  return {domElement:canvas,shadowMap:{},setPixelRatio(){},setSize(w,h){canvas.width=w;canvas.height=h},render(scene,cam){
  let w=canvas.width,h=canvas.height,F=h/2/Math.tan(cam.fov*PI/360),list=[],sky=c.createLinearGradient(0,0,0,h*.56)
  sky.addColorStop(0,'#70cdea');sky.addColorStop(.8,'#ffe8bc');sky.addColorStop(1,'#baa99f')
- c.fillStyle=sky;c.fillRect(0,0,w,h);c.lineJoin=c.lineCap='round'
+ c.fillStyle=sky;c.fillRect(0,0,w,h)
+ if(skyline.naturalWidth){
+ let W=max(w*1.32,h*1.78),H=max(h,W*.5625)
+ c.drawImage(skyline,(w-W)*.5-.35*(W-w)*sin(cam.rotation.y),h*.41-H*.36+cam.matrixWorld.elements[6]*h*.32,W,H)
+ c.fillStyle='rgba(245,216,188,.14)';c.fillRect(0,0,w,h)
+ }
+ c.lineJoin=c.lineCap='round'
  cam.updateMatrixWorld();bike.updateMatrixWorld()
  let view=cam.matrixWorldInverse,proj=p=>[w*.5-p.x*F/p.z,h*.5+p.y*F/p.z],M=new T.Matrix4
  for(let mesh of world.children){
@@ -59,11 +65,12 @@ function software(){
  for(let i=0;i<mesh.count;i++){
  mesh.getMatrixAt(i,M);M.premultiply(view)
  let e=M.elements,z=-e[14]
- if(z>36||z< -6||abs(e[12])>z*w/F*.55+6||abs(e[13])>z*h/F*.55+12)continue
+ if(z>42||z< -6||abs(e[12])>z*w/F*.55+6||abs(e[13])>z*h/F*.55+12)continue
  let a=Math.hypot(...e.slice(0,3)),b=Math.hypot(...e.slice(4,7)),l=Math.hypot(...e.slice(8,11))
  if(z>7&&max(a*b,a*l,b*l)<z*.022)continue
  let color=new T.Color;mesh.getColorAt(i,color)
- if(mesh.material.map&&mesh.material!==stone)color.set(b<.6?0xf45d26:0xd8ed32)
+ if(mesh.material.cell!=null)color.set([0x948e87,0xb99263,0x6e7e87,0xae735f][mesh.material.cell])
+ else if(mesh.material.map&&mesh.material!==stone)color.set(b<.6?0xf45d26:0xd8ed32)
  let pts=[]
  for(let n=0;n<8;n++)pts.push(V(n&1?.5:-.5,n&2?.5:-.5,n&4?.5:-.5).applyMatrix4(M))
  for(let f=0;f<6;f++){
@@ -76,19 +83,19 @@ function software(){
  if(poly.length<3)continue
  let [A,B,C]=poly
  if((B[0]-A[0])*(C[1]-A[1])<(B[1]-A[1])*(C[0]-A[0]))continue
- let tex=mesh.material.cell!=null&&(f===3||((f===4||f===5)&&b>.8))&&z<30?mesh.material.map.image:null
+ let tex=mesh.material.cell!=null&&(f===3||((f===4||f===5)&&b>.8))&&z<37?mesh.material.map.image:null
  let col=color.clone().multiplyScalar([.65,.88,.45,1.1,.67,.56][f]).lerp(new T.Color(0xffe4ce),clamp((z-8)/50)*.57).getStyle()
  if(tex&&ids.some(i=>pts[i].z>-.1))tex=null
  list.push([d/4,poly,col,0,tex,f])
  }
  }}
  function tile(img,P,f){
- let [a,b,d,e]=f===3?[P[1],P[2],P[3],P[0]]:f===4?[P[1],P[2],P[3],P[0]]:[P[2],P[3],P[0],P[1]]
+ let [a,b,d,e]=f===3?[P[0],P[1],P[2],P[3]]:f===4?[P[1],P[2],P[3],P[0]]:[P[2],P[3],P[0],P[1]]
  function tri(x,y,z,r){
  let u=(y[0]-x[0])/512,v=(y[1]-x[1])/512,t=(z[0]-x[0])/512,k=(z[1]-x[1])/512
  c.save();c.beginPath();c.moveTo(...x);c.lineTo(...y);c.lineTo(...z);c.closePath();c.clip()
  if(r)c.setTransform(-u,-v,-t,-k,y[0]+z[0]-x[0],y[1]+z[1]-x[1]);else c.setTransform(u,v,t,k,...x)
- c.drawImage(img,0,0);c.restore()
+ c.drawImage(img,0,0,512,512);c.restore()
  }
  tri(a,b,e,false);tri(d,e,b,true)
  }
@@ -124,7 +131,7 @@ function software(){
  let corners=[u-12,u-11,u,u-1].map(i=>points[i]),[a,b,d1]=corners.map(p=>p[0])
  if((b[0]-a[0])*(d1[1]-a[1])>(b[1]-a[1])*(d1[0]-a[0]))continue
  let norm=V().fromBufferAttribute(geo.attributes.normal,i-1).transformDirection(M)
- let lit=.45+1.35*max(0,-.68*norm.x+.64*norm.y+.35*norm.z)+.1*sin(j*4+k)
+ let lit=.63+1.02*max(0,-.68*norm.x+.64*norm.y+.35*norm.z)+.045*sin(j*4+k)
  list.push([corners.reduce((a,p)=>a+p[1],0)/4,corners.map(p=>p[0]),colBase.clone().multiplyScalar(lit).getStyle()])
  }
  if(m===coat&&M.elements[10]>0)list.push([d-.226,pt(0,.146,.172),'#fbead3',-1])
@@ -145,7 +152,7 @@ document.body.prepend(renderer.domElement)
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(min(1.6,devicePixelRatio,Math.sqrt(2300000/(innerWidth*innerHeight))));renderer.setSize(innerWidth,innerHeight)}
 onresize=resize;resize()
 scene.background=new T.Color(0xffe8c9);scene.fog=new T.FogExp2(0xffdfc7,.026)
-const sun=new T.DirectionalLight(0xffe2ac,2.6),sky=new T.HemisphereLight(0xfff6ed,0xacb5da,1.75)
+const sun=new T.DirectionalLight(0xffe2ac,2.6),sky=new T.HemisphereLight(0xfff6ed,0xacb5da,1.51)
 scene.add(sun,sky,sun.target);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;sun.castShadow=true
 sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-15,right:15,top:15,bottom:-15,near:1,far:80});sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.025;sun.shadow.bias=-.0003
 const V=(...p)=>new T.Vector3(...p),cube=new T.BoxGeometry,unit=new T.Object3D,world=new T.Group
@@ -157,17 +164,32 @@ function sign(word,bg='#172130',fg='#e4ff20'){
  let id=word+bg+fg
  return mats[id]??=new T.MeshBasicMaterial({map:texture((c,w,h)=>{c.fillStyle=bg;c.fillRect(0,0,w,h);c.fillStyle=fg;c.textAlign='center';c.font='900 94px Arial';c.fillText(word,w/2,99,w-30)},512,128)})
 }
+const skyline=new Image,backdrop=new T.Texture(skyline)
+backdrop.colorSpace=T.SRGBColorSpace
+skyline.onload=()=>{backdrop.needsUpdate=true;scene.background=backdrop}
+skyline.src='city.webp'
 const maps=[],photo=new Image
 for(let i=0;i<4;i++){
  let tex=texture(c=>{c.fillStyle=['#928981','#c59253','#567381','#964b40'][i];c.fillRect(0,0,512,512)})
  let mat=new T.MeshStandardMaterial({map:tex,roughness:.94});mat.cell=i;maps.push(mat)
 }
+const strips=Array.from({length:9},(_,i)=>{
+ let m=new T.MeshStandardMaterial({map:texture(c=>{c.fillStyle='#8c8278';c.fillRect(0,0,512,512)},512,i<3?170:45)})
+ m.cell=0;return m
+})
 photo.onload=()=>{for(let i=0;i<4;i++){
  let tex=maps[i].map,c=tex.image.getContext('2d'),u=photo.width/2
  c.drawImage(photo,(i%2)*u+4,(i>>1)*u+4,u-8,u-8,0,0,512,512)
  let g=c.createLinearGradient(0,0,i?0:512,i?512:0)
  g.addColorStop(0,i?'#10152700':'#0e142690');g.addColorStop(.57,'#0b102009');g.addColorStop(1,i?'#0c12256e':'#130d1478');c.fillStyle=g;c.fillRect(0,0,512,512);tex.needsUpdate=true
-}}
+}
+for(let i=0;i<9;i++){
+ let t=strips[i].map,c=t.image.getContext('2d'),h=t.image.height
+ c.drawImage(maps[0].map.image,0,i<3?i*170:(i-3)*70,512,h,0,0,512,h)
+ if(i>=3){let g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#ffffed44');g.addColorStop(.74,'#15142200');g.addColorStop(1,'#161c27a6');c.fillStyle=g;c.fillRect(0,0,512,h)}
+ t.needsUpdate=true
+ }
+}
 photo.src='atlas.webp'
 let batches
 function box(p,u,v,f,w,h,l,color,mat=plain,tilt=0){
@@ -185,12 +207,12 @@ function town(){
  for(let g of legs){
  let {d,b,n,from,dy,k,r,to}=g,stop=from+n*.48
  function floor(a,z){for(let s=a;s<z-.001;s+=2){let l=min(2,z-s),p=point(s+l/2)
- box(p,0,-.16,0,6,.32,l+.006,0xf6f4f0,maps[0])
+ box(p,0,-.16,0,6,.32,l+.006,0xf6f4f0,strips[Math.floor((s-a)/2)%3])
  for(let j of [-1,1]){box(p,j*2.66,.04,0,.53,.12,l-.02,0xe4d8c3,stone);box(p,j*2.34,.004,0,.06,.01,l,0xc39654)}
  }}
  floor(d?d:-12,from);floor(stop,g.to===b?b+12:b)
  for(let i=0;i<n;i++){let p=point(from+(i+.5)*.48)
- box(p,0,-.23,0,6,.46,.481,0xffffff,maps[0]);box(p,0,.003,.202,5.95,.009,.07,i%6?0x827977:0xffac16)
+ box(p,0,-.23,0,6,.46,.481,0xffffff,strips[3+i%6]);box(p,0,.003,.202,5.95,.009,.07,i%6?0x827977:0xffac16)
  for(let j of [-1,1]){
  if(i%4===0)box(p,j*2.46,.45,0,.055,.96,.055,dark)
  box(p,j*2.46,.94,0,.08,.082,.53,0xbb831c,plain,Math.atan(dy/.48))
@@ -284,7 +306,7 @@ const thread=texture(c=>{c.fillStyle='#aa351b';c.fillRect(0,0,512,512);c.font='9
 let coat=fit([0,.925,.128],[0,1.495,-.24],[[0,.191],[.05,.204],[.12,.195],[.18,.199],[.26,.177],[.32,.184],[.39,.171],[.5,.18],[.66,.207],[.76,.221],[.85,.24],[.92,.206],[1,.074]],new T.MeshStandardMaterial({map:thread}),.755,.7)
 bar([0,1.43,-.22],[0,1.59,-.296],0x222022,.089)
 oval(0x181a21,0,1.626,-.311,.155,.169,.188)
-oval(0x292d32,0,1.685,-.315,.161,.137,.194)
+oval(0x3c4044,0,1.685,-.315,.161,.137,.194)
 oval(black,0,1.714,-.465,.182,.026,.16)
 oval(black,0,1.54,-.416,.144,.064,.134)
 for(let j of [-1,1]){
@@ -412,6 +434,8 @@ function draw(now){
  camera.lookAt(aim.x,aim.y+.98+air*.41,aim.z);camera.rotateZ(lean*.14);camera.fov=(camera.aspect<1?79:66)+v*.48
  }
  camera.updateProjectionMatrix()
+ let sx=min(.82,camera.aspect/1.78)
+ backdrop.repeat.set(sx,.83);backdrop.offset.set((1-sx)*(.5+.36*sin(p.a)),.06)
  sun.target.position.copy(bike.position);sun.position.copy(bike.position).add(V(-9,21,7))
  renderer.render(scene,camera);requestAnimationFrame(draw)
 }
